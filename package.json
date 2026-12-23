@@ -1,0 +1,63 @@
+{
+  "name": "memlocks",
+  "version": "0.1.0",
+  "description": "Project memory for coding agents: dated markdown notes inside your repo's .git, shown to Claude Code and Codex when they touch the file they are about.",
+  "type": "module",
+  "license": "MIT",
+  "author": "dixonSolutions",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dixonSolutions/MemLocks.git"
+  },
+  "homepage": "https://github.com/dixonSolutions/MemLocks#readme",
+  "bin": {
+    "memlocks": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "mcp",
+    "memory",
+    "claude-code",
+    "codex",
+    "agents",
+    "hooks",
+    "git",
+    "markdown"
+  ],
+  "scripts": {
+    "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsup && vite build --config studio/vite.config.ts && node scripts/notices.mjs",
+    "typecheck": "tsc --noEmit && svelte-check --workspace studio --tsconfig ./tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@internationalized/date": "^3.12.4",
+    "@lucide/svelte": "^1.96.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.20.8",
+    "@types/picomatch": "^4.0.3",
+    "bits-ui": "^2.24.3",
+    "clsx": "^2.1.1",
+    "picomatch": "^4.0.7",
+    "playwright": "^1.66.1",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "tailwind-merge": "^3.7.3",
+    "tailwind-variants": "^4.2.0",
+    "tailwindcss": "^4.3.5",
+    "tsup": "^9.0.0",
+    "tw-animate-css": "^1.5.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  }
+}

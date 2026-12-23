@@ -4,7 +4,7 @@ import pkg from './package.json' with { type: 'json' };
 // Everything is bundled, so the published package has no runtime dependencies. Splitting keeps the hook path small:
 // it never loads the MCP SDK.
 export default defineConfig({
-  entry: { cli: 'src/cli.ts' },
+  entry: { cli: 'src/cli.ts', opencode: 'src/opencode.ts' },
   format: ['esm'],
   target: 'node20',
   platform: 'node',

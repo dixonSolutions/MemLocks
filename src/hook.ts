@@ -207,7 +207,8 @@ export async function runHook(input: HookInput, agent: Agent): Promise<object | 
   if (event === 'SessionStart' || event === 'SubagentStart') {
     cleanUp(repo);
     // After a compaction or /clear the model no longer has what it was shown.
-    if (input.source === 'compact' || input.source === 'clear') session.forget();
+    if (['compact', 'clear', 'forget'].includes(input.source ?? '')) session.forget();
+    if (input.source === 'forget') return null;
     const text = intro(repo, session, loadNotes(repo).notes);
     const nudge = input.source === 'compact' && loadConfig(repo).capture
       ? '\nThe conversation was just compacted. If the summary holds a decision, discovery or dead end that is not saved yet, memory_save keeps it.'

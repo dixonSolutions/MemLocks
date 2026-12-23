@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 
 const shots = path.resolve(process.argv[2] ?? 'test-results');
 fs.mkdirSync(shots, { recursive: true });
-const child = spawn(process.execPath, [path.resolve('dist/cli.js'), 'demo', '--studio', '--no-open']);
+const child = spawn(process.execPath, [path.resolve('dist/cli.js'), 'demo', '--tour', '--studio', '--no-open']);
 const out = await new Promise((resolve, reject) => {
   let text = '';
   child.stdout.on('data', (d) => /http:\/\/\S+/.test((text += d)) && resolve(text));

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { find } from './find.ts';
 import { brief, full, headline } from './format.ts';
-import type { Agent } from './hook.ts';
+import type { Agent } from './install.ts';
 import { NOTE_TYPES, type NoteType } from './note.ts';
 import { enableRepo, findRepo, relativeTo, writeAtomic, type Repo } from './repo.ts';
 import { commitsSince, configFile, DEFAULT_CONFIG, getNote, loadConfig, loadNotes, saveNote, updateNote } from './store.ts';
@@ -27,9 +27,13 @@ export interface Options {
   limit?: string;
   port?: string;
   studio?: boolean;
+  tour?: boolean;
+  agent?: string;
+  model?: string;
   'no-open'?: boolean;
   'no-claude'?: boolean;
   'no-codex'?: boolean;
+  'no-opencode'?: boolean;
   'repo-only'?: boolean;
   node?: string;
 }
@@ -37,6 +41,7 @@ export interface Options {
 const AGENTS: [Agent, string][] = [
   ['claude', 'Claude Code'],
   ['codex', 'Codex'],
+  ['opencode', 'OpenCode'],
 ];
 
 function anyRepo(options: Options): Repo {
@@ -94,7 +99,7 @@ export const commands = {
     const install = await import('./install.ts');
     const agents = AGENTS.filter(([a]) => !options[`no-${a}`] && install.hasAgent(a));
     if (!agents.length) {
-      console.log('  Found neither Claude Code nor Codex. Install one and run memlocks init again.');
+      console.log('  Found no Claude Code, Codex or OpenCode. Install one and run memlocks init again.');
       return;
     }
     install.installApp();
@@ -236,13 +241,26 @@ export const commands = {
   },
 
   async demo(_: string[], options: Options): Promise<void> {
-    const { demo } = await import('./demo.ts');
-    const repo = await demo((line) => console.log(line));
+    const { liveDemo, pickAgent } = await import('./live.ts');
+    const agent = options.tour ? undefined : pickAgent(options.agent);
+    let repo: Repo;
+    if (agent) {
+      const result = await liveDemo(agent, { model: options.model });
+      repo = result.repo;
+      if (!result.ok) {
+        console.log('\nAn agent did not finish. Try another model with --model, or see what agents are told, without running one: memlocks demo --tour');
+        process.exitCode = 1;
+      }
+    } else {
+      if (!options.tour) console.log('Found neither OpenCode nor Claude Code, so this shows what an agent would be told.\n');
+      const { tour } = await import('./demo.ts');
+      repo = await tour((line) => console.log(line));
+    }
     if (options.studio) {
       console.log('');
       await openStudio(repo, options);
       return;
     }
-    console.log(`\nLook around:  cd ${repo.root} && memlocks studio\nUse it:       run memlocks init in your own repo\nThe demo is a temp folder; delete it whenever you like.`);
+    console.log(`\nLook around:  memlocks studio --repo ${repo.root}\nUse it:       run memlocks init in your own repo\nThe demo shop is a temp folder; delete it whenever you like.`);
   },
 };

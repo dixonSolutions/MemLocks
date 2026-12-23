@@ -111,7 +111,8 @@ export async function createDemo(): Promise<Repo> {
   return repo;
 }
 
-export async function demo(print: (line: string) => void): Promise<Repo> {
+/** Shows what an agent is told, step by step, without running one. */
+export async function tour(print: (line: string) => void): Promise<Repo> {
   const repo = await createDemo();
   const context = async (extra: object) => {
     const out = await runHook({ session_id: 'demo', cwd: repo.root, ...extra }, 'claude');

@@ -4,10 +4,12 @@ import type { Agent, HookInput } from './hook.ts';
 
 const HELP = `memlocks ${__VERSION__}: project memory for coding agents, as dated markdown in your repo's .git
 
-  memlocks init                 turn memory on in this repo and connect Claude Code and Codex
-                                  --no-claude, --no-codex, --repo-only
+  memlocks init                 turn memory on in this repo and connect Claude Code, Codex and OpenCode
+                                  --no-claude, --no-codex, --no-opencode, --repo-only
                                   --node PATH (when agents run where node has another path)
-  memlocks demo                 see it work on a made-up project (--studio opens it in the browser)
+  memlocks demo                 watch a real agent do the same task with and without memory, in a made-up project
+                                  --agent opencode|claude, --model NAME, --studio to browse it afterwards,
+                                  --tour to only show what agents are told
   memlocks studio               browse and edit notes in the browser (--port N, --no-open)
   memlocks search [words]       --file PATH --type decision|discovery|dead-end --since DATE --until DATE
                                   --all --limit N --json
@@ -42,7 +44,7 @@ async function main(): Promise<void> {
     options: {
       repo: text, body: text, scope: many, tag: many, pin: flag, expires: text, supersedes: text, force: flag,
       file: text, type: text, since: text, until: text, date: text, all: flag, json: flag, limit: text,
-      port: text, 'no-open': flag, studio: flag, 'no-claude': flag, 'no-codex': flag, 'repo-only': flag, node: text,
+      port: text, 'no-open': flag, studio: flag, tour: flag, agent: text, model: text, 'no-claude': flag, 'no-codex': flag, 'no-opencode': flag, 'repo-only': flag, node: text,
       help: { ...flag, short: 'h' },
     },
   });

@@ -3,6 +3,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { describe, expect, it } from 'vitest';
@@ -90,7 +91,7 @@ describe('command line', () => {
   });
 
   it('runs the demo', () => {
-    const { out, code } = cli(tempDir('demo'), ['demo']);
+    const { out, code } = cli(tempDir('demo'), ['demo', '--tour']);
     expect(code).toBe(0);
     expect(out).toContain('DEAD END: Caching userFor() results breaks sign-out');
     expect(out).toContain('Item prices are whole cents');
@@ -100,13 +101,43 @@ describe('command line', () => {
   });
 });
 
+describe('opencode plugin', () => {
+  it('adds the server, and notes to the prompt and to what tools return', async () => {
+    const repo = makeRepo();
+    await saveNote(repo, { type: 'dead-end', title: 'Batching refunds loses cents', body: 'Round per line.', scope: ['src/pay.ts'] });
+    const { MemLocks } = await import(pathToFileURL(path.resolve('dist/opencode.js')).href);
+    const hooks = await MemLocks({ directory: repo.root });
+    const config: { mcp?: Record<string, { command: string[] }> } = { mcp: { other: { command: ['x'] } } };
+    await hooks.config(config);
+    expect(config.mcp!.memlocks!.command.slice(1)).toEqual([CLI, 'mcp']);
+    expect(config.mcp!.other).toBeDefined();
+
+    const parts: { type: string; text: string; synthetic?: boolean }[] = [{ type: 'text', text: 'why do batched refunds lose cents?' }];
+    await hooks['chat.message']({ sessionID: 'o1' }, { message: { id: 'm' }, parts });
+    expect(parts).toHaveLength(2);
+    expect(parts[1]).toMatchObject({ synthetic: true, sessionID: 'o1', messageID: 'm', text: expect.stringContaining('Batching refunds loses cents') });
+
+    const after = async (sessionID: string, tool: string, args: object) => {
+      const output = { output: 'file text' };
+      await hooks['tool.execute.after']({ tool, sessionID, args }, output);
+      return output.output;
+    };
+    expect(await after('o2', 'read', { filePath: path.join(repo.root, 'src/pay.ts') })).toMatch(/^file text\n\n<project-memory>[\s\S]*Round per line/);
+    expect(await after('o2', 'read', { filePath: path.join(repo.root, 'src/pay.ts') })).toBe('file text');
+    expect(await after('o3', 'bash', { command: 'cat src/pay.ts' })).toContain('Round per line');
+    expect(await after('o4', 'webfetch', { url: 'https://example.com/src/pay.ts' })).toBe('file text');
+    await hooks.event({ event: { type: 'session.compacted', properties: { sessionID: 'o2' } } });
+    expect(await after('o2', 'read', { filePath: path.join(repo.root, 'src/pay.ts') })).toContain('Round per line');
+  });
+});
+
 describe('install', () => {
   // Stand-ins for the two agents that record how they were called.
   function machine() {
     const home = tempDir('user');
     const bin = path.join(home, 'bin');
     fs.mkdirSync(bin);
-    for (const name of ['claude', 'codex']) {
+    for (const name of ['claude', 'codex', 'opencode']) {
       fs.writeFileSync(
         path.join(bin, name),
         `#!/bin/sh\necho "${name} $*" >> "${home}/calls"\ncase "$1 $2" in\n"mcp add") echo "$*" > "${home}/${name}.mcp";;\n"mcp get") cat "${home}/${name}.mcp" 2>/dev/null;;\n"mcp remove") rm -f "${home}/${name}.mcp";;\nesac\n`,
@@ -114,12 +145,12 @@ describe('install', () => {
       );
     }
     fs.mkdirSync(path.join(home, '.claude'));
-    const env = { HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}`, MEMLOCKS_HOME: path.join(home, 'memlocks'), CLAUDE_CONFIG_DIR: '', CODEX_HOME: '' };
-    return { home, env, settings: path.join(home, '.claude/settings.json'), codex: path.join(home, '.codex/hooks.json') };
+    const env = { HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}`, MEMLOCKS_HOME: path.join(home, 'memlocks'), CLAUDE_CONFIG_DIR: '', CODEX_HOME: '', XDG_CONFIG_HOME: '' };
+    return { home, env, settings: path.join(home, '.claude/settings.json'), codex: path.join(home, '.codex/hooks.json'), opencode: path.join(home, '.config/opencode/plugins/memlocks.js') };
   }
 
-  it.skipIf(process.platform === 'win32')('connects both agents, can be repeated, and uninstalls without a trace', () => {
-    const { home, env, settings, codex } = machine();
+  it.skipIf(process.platform === 'win32')('connects every agent, can be repeated, and uninstalls without a trace', async () => {
+    const { home, env, settings, codex, opencode } = machine();
     const mine = { model: 'opus', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'my-own-hook' }] }] } };
     fs.writeFileSync(settings, JSON.stringify(mine));
     const repo = makeRepo(false);
@@ -128,6 +159,7 @@ describe('install', () => {
     const once = fs.readFileSync(settings, 'utf8');
     expect(JSON.parse(once)).toMatchObject({ model: 'opus', hooks: { Stop: [mine.hooks.Stop[0], { hooks: [{ type: 'mcp_tool', server: 'memlocks', tool: 'memory_hook' }] }] } });
     expect(JSON.parse(fs.readFileSync(codex, 'utf8')).hooks.PreToolUse).toHaveLength(2);
+    expect(Object.keys(await import(pathToFileURL(opencode).href))).toEqual(['MemLocks']);
     cli(repo.root, ['init'], { env });
     expect(fs.readFileSync(settings, 'utf8')).toBe(once);
     const relay = path.join(home, 'node-relay');
@@ -148,6 +180,7 @@ describe('install', () => {
     expect(cli(repo.root, ['uninstall'], { env }).code).toBe(0);
     expect(JSON.parse(fs.readFileSync(settings, 'utf8'))).toEqual(mine);
     expect(fs.existsSync(codex)).toBe(false);
+    expect(fs.existsSync(opencode)).toBe(false);
     expect(fs.existsSync(path.join(home, 'memlocks/app'))).toBe(false);
     expect(loadNotes(repo).notes).toHaveLength(1);
   });

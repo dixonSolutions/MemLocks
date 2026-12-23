@@ -2,9 +2,12 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import type { Agent } from './hook.ts';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { Agent as HookAgent } from './hook.ts';
 import { dataDir, readJson, writeAtomic } from './repo.ts';
+
+/** OpenCode is connected by a plugin file, the others by hook settings and an MCP registration. */
+export type Agent = HookAgent | 'opencode';
 
 type HookEntry = { type?: string; command?: string; server?: string; tool?: string; [k: string]: unknown };
 type HookGroup = { matcher?: string; hooks?: HookEntry[]; [k: string]: unknown };
@@ -15,7 +18,7 @@ const appCli = () => path.join(appDir(), 'cli.js');
 
 const claudeSettings = () => path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'settings.json');
 const codexHooks = () => path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'hooks.json');
-const hooksFile = (agent: Agent) => (agent === 'claude' ? claudeSettings() : codexHooks());
+const hooksFile = (agent: HookAgent) => (agent === 'claude' ? claudeSettings() : codexHooks());
 
 interface HookSpec {
   event: string;
@@ -32,7 +35,10 @@ const COMMON: HookSpec[] = [
  * others can fire before that server is connected and run a command instead. Each asks only for fields its tools always
  * have: Codex drops a hook when one is missing.
  */
-const HOOKS: Record<Agent, HookSpec[]> = {
+const pluginFile = () => path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'opencode', 'plugins', 'memlocks.js');
+const pluginText = () => `// Written by memlocks init; removed by memlocks uninstall.\nexport { MemLocks } from ${JSON.stringify(pathToFileURL(path.join(appDir(), 'opencode.js')).href)};\n`;
+
+const HOOKS: Record<HookAgent, HookSpec[]> = {
   claude: [
     { event: 'SessionStart' },
     { event: 'SubagentStart' },
@@ -46,9 +52,9 @@ const HOOKS: Record<Agent, HookSpec[]> = {
   codex: [{ event: 'SessionStart' }, { event: 'PreToolUse', matcher: 'Bash|apply_patch', fields: ['tool_name', 'tool_input.command'] }, ...COMMON],
 };
 
-function hookGroup(agent: Agent, { event, matcher, fields }: HookSpec): HookGroup {
+function hookGroup(agent: HookAgent, { event, matcher, fields }: HookSpec, command = hookCommand(agent)): HookGroup {
   const group = (hook: HookEntry) => ({ ...(matcher ? { matcher } : {}), hooks: [hook] });
-  if (!fields) return group({ type: 'command', command: hookCommand(agent), timeout: 10 });
+  if (!fields) return group({ type: 'command', command, timeout: 10 });
   const names = ['session_id', 'cwd', ...(agent === 'claude' ? ['agent_id'] : []), ...fields];
   const input = { agent, hook_event_name: event, ...Object.fromEntries(names.map((n) => [n.replace('tool_input.', ''), `\${${n}}`])) };
   return group({ type: 'mcp_tool', server: 'memlocks', tool: 'memory_hook', input, timeout: 10 });
@@ -76,7 +82,7 @@ export function nodePath(): string {
   return process.execPath;
 }
 
-export const hookCommand = (agent: Agent): string => `"${nodePath()}" "${appCli()}" hook ${agent}`;
+export const hookCommand = (agent: HookAgent): string => `"${nodePath()}" "${appCli()}" hook ${agent}`;
 const isOurs = (h: HookEntry) => (h.server === 'memlocks' && h.tool === 'memory_hook') || /memlocks[\\/]+app[\\/]+cli\.js"? hook /.test(h.command ?? '');
 
 /** Copies the running program to a fixed folder, so hooks keep working whatever npm, npx or a version manager does. */
@@ -97,6 +103,13 @@ export function removeApp(): void {
 }
 
 export const appVersion = (): string | null => readJson<{ version?: string }>(path.join(appDir(), 'package.json'), {}).version ?? null;
+
+/** The hooks for one Claude run that uses the program at `cli` instead of an installed copy. */
+export function claudeHooks(cli: string): Record<string, HookGroup[]> {
+  const hooks: Record<string, HookGroup[]> = {};
+  for (const spec of HOOKS.claude) (hooks[spec.event] ??= []).push(hookGroup('claude', spec, `"${nodePath()}" "${cli}" hook claude`));
+  return hooks;
+}
 
 function readSettings(file: string): Settings {
   if (!fs.existsSync(file)) return {};
@@ -124,7 +137,7 @@ function withoutOurs(settings: Settings): Settings {
 }
 
 /** Changes only MemLocks' own entries; the first change keeps a copy of the original beside it. */
-function editHooks(file: string, agent: Agent, add: boolean): boolean {
+function editHooks(file: string, agent: HookAgent, add: boolean): boolean {
   const before = readSettings(file);
   const after = withoutOurs(before);
   if (add) {
@@ -150,11 +163,12 @@ function run(command: string, args: string[]): { ok: boolean; out: string } {
 export const hasAgent = (agent: Agent): boolean => run(agent, ['--version']).ok;
 
 export function mcpRegistered(agent: Agent): boolean {
+  if (agent === 'opencode') return hooksState(agent) === 'ok'; // The plugin adds it.
   const got = run(agent, ['mcp', 'get', 'memlocks']);
   return got.ok && got.out.includes(appCli()) && got.out.includes(nodePath());
 }
 
-const mcpScope = (agent: Agent) => (agent === 'claude' ? ['--scope', 'user'] : []);
+const mcpScope = (agent: HookAgent) => (agent === 'claude' ? ['--scope', 'user'] : []);
 
 export interface WireResult {
   mcp: boolean;
@@ -163,6 +177,10 @@ export interface WireResult {
 }
 
 export function wire(agent: Agent): WireResult {
+  if (agent === 'opencode') {
+    writeAtomic(pluginFile(), pluginText());
+    return { mcp: true, hooks: pluginFile() };
+  }
   let problem: string | undefined;
   let mcp = mcpRegistered(agent);
   if (!mcp) {
@@ -176,6 +194,11 @@ export function wire(agent: Agent): WireResult {
 }
 
 export function unwire(agent: Agent): boolean {
+  if (agent === 'opencode') {
+    const had = fs.existsSync(pluginFile());
+    fs.rmSync(pluginFile(), { force: true });
+    return had;
+  }
   const file = hooksFile(agent);
   const changed = editHooks(file, agent, false);
   // A Codex hooks file that only ever held our entries is ours to remove.
@@ -185,6 +208,10 @@ export function unwire(agent: Agent): boolean {
 }
 
 export function hooksState(agent: Agent): 'ok' | 'missing' | 'outdated' {
+  if (agent === 'opencode') {
+    if (!fs.existsSync(pluginFile())) return 'missing';
+    return fs.readFileSync(pluginFile(), 'utf8') === pluginText() && fs.existsSync(path.join(appDir(), 'opencode.js')) ? 'ok' : 'outdated';
+  }
   const settings = readJson<Settings>(hooksFile(agent), {});
   const key = (group: HookGroup) => JSON.stringify(group);
   const groups = Object.values(settings.hooks ?? {}).flat().filter((g) => g?.hooks?.some(isOurs)).map(key);

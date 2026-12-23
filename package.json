@@ -1,7 +1,7 @@
 {
   "name": "memlocks",
-  "version": "0.1.2",
-  "description": "Project memory for coding agents: dated markdown notes inside your repo's .git, shown to Claude Code and Codex when they touch the file they are about.",
+  "version": "0.2.0",
+  "description": "Project memory for coding agents: dated markdown notes inside your repo's .git, shown to Claude Code, Codex and OpenCode when they open the file they are about.",
   "type": "module",
   "license": "MIT",
   "author": "dixonSolutions",
@@ -27,7 +27,8 @@
     "agents",
     "hooks",
     "git",
-    "markdown"
+    "markdown",
+    "opencode"
   ],
   "scripts": {
     "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsup && vite build --config studio/vite.config.ts && node scripts/notices.mjs",
@@ -43,6 +44,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^22.20.8",
     "@types/picomatch": "^4.0.3",
+    "@xterm/xterm": "^6.0.0",
     "bits-ui": "^2.24.3",
     "clsx": "^2.1.1",
     "picomatch": "^4.0.7",

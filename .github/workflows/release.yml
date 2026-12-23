@@ -21,7 +21,7 @@ jobs:
       - name: The package installs and runs
         run: |
           npm install -g ./memlocks.tgz
-          cd "$(mktemp -d)" && memlocks demo
+          cd "$(mktemp -d)" && memlocks demo --tour
       - run: gh release create "$GITHUB_REF_NAME" memlocks.tgz --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

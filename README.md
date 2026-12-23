@@ -1,25 +1,22 @@
 # MemLocks
 
-Project memory for coding agents. Decisions, discoveries and dead ends are kept as dated markdown inside your repo's `.git`, and Claude Code and Codex are shown the right note when they open the file it is about.
+Project memory for coding agents. Decisions, discoveries and dead ends are kept as dated markdown inside your repo's `.git`, and Claude Code, Codex and OpenCode are shown the right note when they open the file it is about.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/studio-dark.png">
-  <img alt="MemLocks Studio: a dated list of notes beside the text of a dead end" src="docs/studio-light.png">
-</picture>
+![Two real OpenCode sessions get the same request. Without memory the agent changes sessions to 24 hours and reports success. With MemLocks it stops, because an earlier decision says shop tablets are shared, and asks.](docs/demo.gif)
 
-An agent asked to "make session lookups faster" opens `src/session.js`, and gets this along with the file:
+Both sides are real OpenCode sessions with the same free model and the same request, "Staff keep getting signed out. Change sessions to last 24 hours and run the tests", played at 4x speed. Nothing in the code says why sessions are short. A note from three weeks earlier does.
 
+Run it yourself. It works in a temp folder and changes none of your settings:
+
+```bash
+memlocks demo
 ```
-MemLocks notes about src/session.js, written by earlier sessions:
-- DEAD END: Caching userFor() results breaks sign-out (2026-12-18, 6 days ago)
-  Tried a 60 s cache in front of userFor() to save lookups. A signed-out token kept working
-  until the cache ran out, and test/session.test.js failed.
-  Instead: leave userFor() uncached. The Map lookup takes under a microsecond.
-```
+
+With OpenCode it uses a free model; with Claude Code (`--agent claude`) it uses your account. Agents do not answer the same way every time.
 
 ## Install
 
-You need Node 20 or newer, git, and Claude Code or Codex.
+You need Node 20 or newer, git, and Claude Code, Codex or OpenCode.
 
 ```bash
 npm install -g https://github.com/dixonSolutions/MemLocks/releases/latest/download/memlocks.tgz
@@ -33,15 +30,11 @@ memlocks init
 
 That creates the store, registers the MCP server and adds the hooks for the agents you have. Start a new session to use it. Codex runs new hooks only after you approve them: open `codex`, type `/hooks` and trust the memlocks ones.
 
-`init` changes your user settings (`~/.claude/settings.json`, `~/.codex/hooks.json`), keeps a copy beside each as `*.before-memlocks`, and does nothing in repos where you have not run it. If your agents run in a container where `node` has another path, add `--node /path/there`. `memlocks doctor` checks the setup. `memlocks uninstall` removes everything except your notes.
+`init` changes your user settings (`~/.claude/settings.json`, `~/.codex/hooks.json`), keeps a copy beside each as `*.before-memlocks`, adds one plugin file for OpenCode (`~/.config/opencode/plugins/memlocks.js`), and does nothing in repos where you have not run it. If your agents run in a container where `node` has another path, add `--node /path/there`. `memlocks doctor` checks the setup. `memlocks uninstall` removes everything except your notes.
 
 To update, run both commands again.
 
-To look around first, without changing anything:
-
-```bash
-memlocks demo --studio
-```
+To see what agents are told, without running one: `memlocks demo --tour --studio`.
 
 ## How it works
 
@@ -70,7 +63,7 @@ Tried a 60 s cache in front of userFor()...
 | Session starts | Pinned notes, and the titles of the newest others |
 | You send a prompt | Up to 3 notes that clearly match it, usually none |
 | A file is opened or edited | Up to 3 notes about that file, dead ends first, once per session |
-| The session ends after edits with nothing saved | One question: is there something worth keeping? |
+| The session ends after edits with nothing saved | One question: is there something worth keeping? (not in OpenCode) |
 
 **Dates matter.** Discoveries and dead ends lose rank with age (half-life 90 days, never below half); decisions and pinned notes do not. A note can have a last day. Each one remembers the commit it was written at, so when its files change the agent is told "3 commits have touched these files since, so check it against the code".
 
@@ -79,6 +72,11 @@ Tried a 60 s cache in front of userFor()...
 **Tools for the agent**, over MCP: `memory_search`, `memory_get`, `memory_save`, `memory_update`. A fifth, `memory_hook`, is what the hooks call. Saving refuses text that looks like a password or key, and a near copy of an existing note.
 
 ## Studio
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/studio-dark.png">
+  <img alt="MemLocks Studio: a dated list of notes beside the text of a dead end" src="docs/studio-light.png">
+</picture>
 
 `memlocks studio` opens a local page to read, search, write, confirm and retire notes. Switch the search to **File** and type a path to see what an agent would be shown for it. It listens on your machine only and needs the link it prints.
 
@@ -121,8 +119,9 @@ npm install
 npm run build
 npm test
 node test/studio.browser.mjs   # Studio in a real browser; needs: npx playwright install chromium
+python3 scripts/recording/record.py take.json && node scripts/recording/replay.mjs take.json docs/demo.gif 4
 ```
 
-Tested on Linux and macOS. Windows has not been tried yet.
+Tested on Linux and macOS with Claude Code 2.1, Codex 0.179 and OpenCode 1.19. Windows has not been tried yet.
 
 MIT

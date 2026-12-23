@@ -77,6 +77,7 @@ describe('command line', () => {
     expect(cli(path.join(repo.root, 'src'), ['search', '--file', 'pay.ts']).out).toContain('Dates are UTC');
     expect(cli(repo.root, ['search', '--until', '2020-01-01']).out).toContain('No notes match');
     expect(cli(repo.root, ['show', note.id]).out).toContain('Seen in the response.');
+    expect(cli(repo.root, ['add', 'decision', 'Learned a while ago', '--body', 'x', '--date', '2026-11-02']).out).toContain('Saved 2026-11-02-learned-a-while-ago');
     expect(cli(repo.root, ['nonsense'])).toMatchObject({ code: 1, err: expect.stringContaining('no command "nonsense"') });
     expect(cli(repo.root, ['search', '--since', 'last week'])).toMatchObject({ code: 1, err: expect.stringContaining('not a date') });
   });

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -185,6 +186,25 @@ describe('staleness', () => {
     expect(await commitsSince(repo, await updateNote(repo, note.id, { confirmed: true }))).toBe(0);
     expect(await commitsSince(repo, { ...note, commit: 'deadbeefdead' })).toBeNull();
     expect(await commitsSince(repo, { ...note, commit: '--output=x' })).toBeNull();
+  });
+});
+
+describe('a note dated in the past', () => {
+  it('belongs to the commit of that day', async () => {
+    const repo = makeRepo();
+    fs.appendFileSync(path.join(repo.root, 'src/pay.ts'), '// old\n');
+    git(repo.root, 'add', '-A');
+    const tree = git(repo.root, 'write-tree');
+    const dated = (date: string, parent?: string) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit-tree', tree, ...(parent ? ['-p', parent] : []), '-m', date], {
+        cwd: repo.root, encoding: 'utf8', env: { ...process.env, GIT_COMMITTER_DATE: date, GIT_AUTHOR_DATE: date },
+      }).trim();
+    const first = dated('2026-10-01T00:00:00Z');
+    git(repo.root, 'reset', '-q', '--hard', dated('2026-11-10T00:00:00Z', first));
+    commitFile(repo.root, 'src/pay.ts', 'changed\n');
+    const note = await saveNote(repo, { type: 'discovery', title: 'Old finding', body: 'x', scope: ['src/pay.ts'], now: new Date('2026-11-01T00:00:00Z') });
+    expect(first.startsWith(note.commit!)).toBe(true);
+    expect(await commitsSince(repo, note)).toBe(1);
   });
 });
 

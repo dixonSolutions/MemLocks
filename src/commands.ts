@@ -21,6 +21,7 @@ export interface Options {
   type?: string;
   since?: string;
   until?: string;
+  date?: string;
   all?: boolean;
   json?: boolean;
   limit?: string;
@@ -174,6 +175,9 @@ export const commands = {
     const repo = enabledRepo(options);
     const kind = typeOf(need(type, 'The type'))!;
     const body = options.body ?? (process.stdin.isTTY ? undefined : fs.readFileSync(0, 'utf8'));
+    // Noon, so the day stays the same for readers in nearby time zones.
+    const learned = dateOf(options.date) ? new Date(`${options.date}T12:00:00`) : undefined;
+    if (learned && learned.getTime() > Date.now() + 86_400_000) throw new Error('--date is in the future.');
     const note = await saveNote(repo, {
       type: kind,
       title: need(title.join(' '), 'The title'),
@@ -184,6 +188,7 @@ export const commands = {
       expires: options.expires,
       supersedes: options.supersedes,
       force: options.force,
+      now: learned,
       author: 'cli',
     });
     console.log(`Saved ${note.id}`);

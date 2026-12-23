@@ -151,7 +151,10 @@ export async function saveNote(repo: Repo, input: NewNote): Promise<Note> {
   }
   const stamp = now.toISOString().replace(/\.\d+Z$/, 'Z');
   const base = `${localDay(now)}-${slugify(title)}`;
-  const commit = await git(repo.root, ['rev-parse', '--short=12', 'HEAD'], { timeout: 3000 });
+  // A finding from an earlier day belongs to the code of that day, so changes made since then count.
+  const past = Date.now() - now.getTime() > 3_600_000;
+  const then = past && (await git(repo.root, ['rev-list', '-1', '--abbrev-commit', '--abbrev=12', `--before=${now.toISOString()}`, 'HEAD'], { timeout: 3000 }));
+  const commit = then || (await git(repo.root, ['rev-parse', '--short=12', 'HEAD'], { timeout: 3000 }));
   const note: Note = {
     id: base,
     type: input.type,

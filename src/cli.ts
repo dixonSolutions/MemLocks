@@ -13,6 +13,7 @@ const HELP = `memlocks ${__VERSION__}: project memory for coding agents, as date
   memlocks show ID
   memlocks add TYPE "TITLE"     --body TEXT (or pipe it in) --scope GLOB and --tag T (repeatable)
                                   --pin --expires DATE --supersedes ID --force
+                                  --date DATE (when it was learned, if not today)
   memlocks confirm ID           checked today, still true
   memlocks retire ID "WHY"
   memlocks sync [REMOTE]        save the notes to refs/memlocks/notes; with a remote, also merge and push them
@@ -39,7 +40,7 @@ async function main(): Promise<void> {
     allowPositionals: true,
     options: {
       repo: text, body: text, scope: many, tag: many, pin: flag, expires: text, supersedes: text, force: flag,
-      file: text, type: text, since: text, until: text, all: flag, json: flag, limit: text,
+      file: text, type: text, since: text, until: text, date: text, all: flag, json: flag, limit: text,
       port: text, 'no-open': flag, studio: flag, 'no-claude': flag, 'no-codex': flag, 'repo-only': flag,
       help: { ...flag, short: 'h' },
     },

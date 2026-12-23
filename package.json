@@ -1,6 +1,6 @@
 {
   "name": "memlocks",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Project memory for coding agents: dated markdown notes inside your repo's .git, shown to Claude Code, Codex and OpenCode when they open the file they are about.",
   "type": "module",
   "license": "MIT",

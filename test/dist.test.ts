@@ -1,5 +1,5 @@
 // These run the built package (dist), the way agents and people do. Build it first.
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -88,16 +88,6 @@ describe('command line', () => {
     for (const input of ['', 'not json', '{}', '{"hook_event_name":"PreToolUse","tool_input":null}', '{"hook_event_name":"PreToolUse","tool_input":{"command":42}}']) {
       expect(cli(repo.root, ['hook', 'claude'], { input })).toEqual({ code: 0, out: '', err: '' });
     }
-  });
-
-  it('runs the demo', () => {
-    const { out, code } = cli(tempDir('demo'), ['demo', '--tour']);
-    expect(code).toBe(0);
-    expect(out).toContain('DEAD END: Caching userFor() results breaks sign-out');
-    expect(out).toContain('Item prices are whole cents');
-    const root = /memory in (.+)/.exec(out)![1]!;
-    execFileSync(process.execPath, ['--test'], { cwd: root });
-    fs.rmSync(root, { recursive: true });
   });
 });
 

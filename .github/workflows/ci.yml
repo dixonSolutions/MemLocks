@@ -28,4 +28,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: The built package on the oldest supported Node
-        run: node dist/cli.js demo --tour
+        run: |
+          git init -q "$RUNNER_TEMP/r" && cd "$RUNNER_TEMP/r"
+          node "$GITHUB_WORKSPACE/dist/cli.js" init --repo-only
+          node "$GITHUB_WORKSPACE/dist/cli.js" add decision "It runs" --body "Yes." --scope "src/**"
+          node "$GITHUB_WORKSPACE/dist/cli.js" search --file src/a.ts | grep "It runs"

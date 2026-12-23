@@ -52,9 +52,9 @@ const HOOKS: Record<HookAgent, HookSpec[]> = {
   codex: [{ event: 'SessionStart' }, { event: 'PreToolUse', matcher: 'Bash|apply_patch', fields: ['tool_name', 'tool_input.command'] }, ...COMMON],
 };
 
-function hookGroup(agent: HookAgent, { event, matcher, fields }: HookSpec, command = hookCommand(agent)): HookGroup {
+function hookGroup(agent: HookAgent, { event, matcher, fields }: HookSpec): HookGroup {
   const group = (hook: HookEntry) => ({ ...(matcher ? { matcher } : {}), hooks: [hook] });
-  if (!fields) return group({ type: 'command', command, timeout: 10 });
+  if (!fields) return group({ type: 'command', command: hookCommand(agent), timeout: 10 });
   const names = ['session_id', 'cwd', ...(agent === 'claude' ? ['agent_id'] : []), ...fields];
   const input = { agent, hook_event_name: event, ...Object.fromEntries(names.map((n) => [n.replace('tool_input.', ''), `\${${n}}`])) };
   return group({ type: 'mcp_tool', server: 'memlocks', tool: 'memory_hook', input, timeout: 10 });
@@ -103,13 +103,6 @@ export function removeApp(): void {
 }
 
 export const appVersion = (): string | null => readJson<{ version?: string }>(path.join(appDir(), 'package.json'), {}).version ?? null;
-
-/** The hooks for one Claude run that uses the program at `cli` instead of an installed copy. */
-export function claudeHooks(cli: string): Record<string, HookGroup[]> {
-  const hooks: Record<string, HookGroup[]> = {};
-  for (const spec of HOOKS.claude) (hooks[spec.event] ??= []).push(hookGroup('claude', spec, `"${nodePath()}" "${cli}" hook claude`));
-  return hooks;
-}
 
 function readSettings(file: string): Settings {
   if (!fs.existsSync(file)) return {};

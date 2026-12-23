@@ -1,20 +1,21 @@
-// Drives Studio in a real browser on the demo project: node test/studio.browser.mjs [folder for screenshots] [chromium to use]
+// Drives Studio in a real browser on a made-up shop: node test/studio.browser.mjs [folder for screenshots] [chromium to use]
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { createShop } from './shop.ts';
 
 const shots = path.resolve(process.argv[2] ?? 'test-results');
 fs.mkdirSync(shots, { recursive: true });
-const child = spawn(process.execPath, [path.resolve('dist/cli.js'), 'demo', '--tour', '--studio', '--no-open']);
+const { root } = await createShop();
+const child = spawn(process.execPath, [path.resolve('dist/cli.js'), 'studio', '--no-open', '--repo', root]);
 const out = await new Promise((resolve, reject) => {
   let text = '';
   child.stdout.on('data', (d) => /http:\/\/\S+/.test((text += d)) && resolve(text));
   child.on('exit', () => reject(new Error(text)));
 });
 const link = /http:\/\/\S+/.exec(out)[0];
-const root = /memory in (.+)/.exec(out)[1];
 const notes = path.join(root, '.git/memlocks/notes');
 let browser;
 try {
@@ -110,5 +111,5 @@ try {
 } finally {
   await browser?.close();
   child.kill('SIGTERM');
-  fs.rmSync(root, { recursive: true, force: true });
+  fs.rmSync(path.dirname(root), { recursive: true, force: true });
 }

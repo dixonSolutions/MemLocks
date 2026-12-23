@@ -26,10 +26,6 @@ export interface Options {
   json?: boolean;
   limit?: string;
   port?: string;
-  studio?: boolean;
-  tour?: boolean;
-  agent?: string;
-  model?: string;
   'no-open'?: boolean;
   'no-claude'?: boolean;
   'no-codex'?: boolean;
@@ -238,29 +234,5 @@ export const commands = {
 
   async studio(_: string[], options: Options): Promise<void> {
     await openStudio(enabledRepo(options), options);
-  },
-
-  async demo(_: string[], options: Options): Promise<void> {
-    const { liveDemo, pickAgent } = await import('./live.ts');
-    const agent = options.tour ? undefined : pickAgent(options.agent);
-    let repo: Repo;
-    if (agent) {
-      const result = await liveDemo(agent, { model: options.model });
-      repo = result.repo;
-      if (!result.ok) {
-        console.log('\nAn agent did not finish. Try another model with --model, or see what agents are told, without running one: memlocks demo --tour');
-        process.exitCode = 1;
-      }
-    } else {
-      if (!options.tour) console.log('Found neither OpenCode nor Claude Code, so this shows what an agent would be told.\n');
-      const { tour } = await import('./demo.ts');
-      repo = await tour((line) => console.log(line));
-    }
-    if (options.studio) {
-      console.log('');
-      await openStudio(repo, options);
-      return;
-    }
-    console.log(`\nLook around:  memlocks studio --repo ${repo.root}\nUse it:       run memlocks init in your own repo\nThe demo shop is a temp folder; delete it whenever you like.`);
   },
 };

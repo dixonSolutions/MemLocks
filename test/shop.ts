@@ -1,11 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { find } from './find.ts';
-import { brief } from './format.ts';
-import { runHook } from './hook.ts';
-import { findRepo, git, type Repo } from './repo.ts';
-import { saveNote, updateNote } from './store.ts';
+import { findRepo, git, type Repo } from '../src/repo.ts';
+import { saveNote, updateNote } from '../src/store.ts';
 
 const FILES: Record<string, string> = {
   'package.json': '{ "name": "tiny-shop", "type": "module", "scripts": { "test": "node --test" } }\n',
@@ -42,22 +39,22 @@ test('a signed-out token stops working', () => {
 };
 
 /** A small repo with a few weeks of made-up memory, in a new temp folder. */
-export async function createDemo(): Promise<Repo> {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'memlocks-demo-')));
+export async function createShop(): Promise<Repo> {
+  const root = path.join(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'memlocks-test-'))), 'tiny-shop');
   for (const [name, text] of Object.entries(FILES)) {
     fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
     fs.writeFileSync(path.join(root, name), text);
   }
   const commit = async (message: string) => {
     await git(root, ['add', '-A']);
-    const who = ['-c', 'user.name=MemLocks demo', '-c', 'user.email=demo@example.invalid', '-c', 'commit.gpgsign=false'];
+    const who = ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false'];
     await git(root, [...who, 'commit', '-qm', message]);
   };
   await git(root, ['init', '-q', '-b', 'main']);
   await commit('Tiny shop');
   const repo = findRepo(root);
-  if (!repo) throw new Error('git is needed for the demo.');
-  // Turned on here directly, so the demo never shows up in the user's list of repos.
+  if (!repo) throw new Error('git is needed.');
+  // Turned on here directly, so it never shows up in the user's list of repos.
   fs.mkdirSync(path.join(repo.store, 'notes'), { recursive: true });
 
   const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
@@ -108,23 +105,5 @@ export async function createDemo(): Promise<Repo> {
   await updateNote(repo, pinned.id, { confirmed: true, now: ago(2) });
   fs.appendFileSync(path.join(root, 'src/price.js'), 'export const format = (cents) => `$${(cents / 100).toFixed(2)}`;\n');
   await commit('Format prices');
-  return repo;
-}
-
-/** Shows what an agent is told, step by step, without running one. */
-export async function tour(print: (line: string) => void): Promise<Repo> {
-  const repo = await createDemo();
-  const context = async (extra: object) => {
-    const out = await runHook({ session_id: 'demo', cwd: repo.root, ...extra }, 'claude');
-    return (out as { hookSpecificOutput?: { additionalContext: string } } | null)?.hookSpecificOutput?.additionalContext ?? '(nothing)';
-  };
-  const step = (title: string, text: string) => print(`\n\x1b[1m${title}\x1b[0m\n${text.replace(/^/gm, '  │ ')}`);
-
-  print(`Made a small shop with a few weeks of memory in ${repo.root}`);
-  step('1. A new agent session starts. MemLocks tells it:', await context({ hook_event_name: 'SessionStart', source: 'startup' }));
-  const open = { hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: path.join(repo.root, 'src/session.js') } };
-  step('2. Asked to "make session lookups faster", it opens src/session.js. Before it edits anything, it is told:', await context(open));
-  const { notes } = find(repo, { query: 'rounding error receipt', limit: 2 });
-  step('3. It can also search, here for "rounding error receipt":', notes.map((h) => brief(h.note)).join('\n') || '(nothing)');
   return repo;
 }

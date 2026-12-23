@@ -33,7 +33,7 @@ memlocks init
 
 That creates the store, registers the MCP server and adds the hooks for the agents you have. Start a new session to use it. Codex runs new hooks only after you approve them: open `codex`, type `/hooks` and trust the memlocks ones.
 
-`init` changes your user settings (`~/.claude/settings.json`, `~/.codex/hooks.json`), keeps a copy beside each as `*.before-memlocks`, and does nothing in repos where you have not run it. `memlocks doctor` checks the setup. `memlocks uninstall` removes everything except your notes.
+`init` changes your user settings (`~/.claude/settings.json`, `~/.codex/hooks.json`), keeps a copy beside each as `*.before-memlocks`, and does nothing in repos where you have not run it. If your agents run in a container where `node` has another path, add `--node /path/there`. `memlocks doctor` checks the setup. `memlocks uninstall` removes everything except your notes.
 
 To look around first, without changing anything:
 

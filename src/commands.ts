@@ -31,6 +31,7 @@ export interface Options {
   'no-claude'?: boolean;
   'no-codex'?: boolean;
   'repo-only'?: boolean;
+  node?: string;
 }
 
 const AGENTS: [Agent, string][] = [
@@ -97,6 +98,7 @@ export const commands = {
       return;
     }
     install.installApp();
+    if (options.node) install.chooseNode(options.node);
     for (const [agent, name] of agents) {
       const result = install.wire(agent);
       if (result.mcp) console.log(`✓ ${name}: MCP server and hooks connected (${result.hooks})`);

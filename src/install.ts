@@ -54,8 +54,19 @@ function hookGroup(agent: Agent, { event, matcher, fields }: HookSpec): HookGrou
   return group({ type: 'mcp_tool', server: 'memlocks', tool: 'memory_hook', input, timeout: 10 });
 }
 
-/** `node` as found on PATH, not resolved: version managers and package managers move the real file on every upgrade. */
+const choiceFile = () => path.join(dataDir(), 'install.json');
+
+/** For agents that run somewhere else than this shell, such as in a container where node has another path. */
+export function chooseNode(file: string): void {
+  if (!path.isAbsolute(file)) throw new Error('--node needs a full path.');
+  if (!run(file, ['--version']).ok) throw new Error(`${file} does not run.`);
+  writeAtomic(choiceFile(), JSON.stringify({ node: file }) + '\n');
+}
+
+/** The node to start: the chosen one, else `node` as found on PATH, not resolved: version managers and package managers move the real file on every upgrade. */
 export function nodePath(): string {
+  const chosen = readJson<{ node?: string }>(choiceFile(), {}).node;
+  if (chosen) return chosen;
   const name = process.platform === 'win32' ? 'node.exe' : 'node';
   for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
     if (!path.isAbsolute(dir) || /node_modules|_npx|[\\/]te?mp[\\/]/.test(dir)) continue;
@@ -81,6 +92,7 @@ export function installApp(): void {
 }
 
 export function removeApp(): void {
+  fs.rmSync(choiceFile(), { force: true });
   fs.rmSync(appDir(), { recursive: true, force: true });
 }
 
@@ -139,7 +151,7 @@ export const hasAgent = (agent: Agent): boolean => run(agent, ['--version']).ok;
 
 export function mcpRegistered(agent: Agent): boolean {
   const got = run(agent, ['mcp', 'get', 'memlocks']);
-  return got.ok && got.out.includes(appCli());
+  return got.ok && got.out.includes(appCli()) && got.out.includes(nodePath());
 }
 
 const mcpScope = (agent: Agent) => (agent === 'claude' ? ['--scope', 'user'] : []);

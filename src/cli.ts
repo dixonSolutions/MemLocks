@@ -6,6 +6,7 @@ const HELP = `memlocks ${__VERSION__}: project memory for coding agents, as date
 
   memlocks init                 turn memory on in this repo and connect Claude Code and Codex
                                   --no-claude, --no-codex, --repo-only
+                                  --node PATH (when agents run where node has another path)
   memlocks demo                 see it work on a made-up project (--studio opens it in the browser)
   memlocks studio               browse and edit notes in the browser (--port N, --no-open)
   memlocks search [words]       --file PATH --type decision|discovery|dead-end --since DATE --until DATE
@@ -41,7 +42,7 @@ async function main(): Promise<void> {
     options: {
       repo: text, body: text, scope: many, tag: many, pin: flag, expires: text, supersedes: text, force: flag,
       file: text, type: text, since: text, until: text, date: text, all: flag, json: flag, limit: text,
-      port: text, 'no-open': flag, studio: flag, 'no-claude': flag, 'no-codex': flag, 'repo-only': flag,
+      port: text, 'no-open': flag, studio: flag, 'no-claude': flag, 'no-codex': flag, 'repo-only': flag, node: text,
       help: { ...flag, short: 'h' },
     },
   });

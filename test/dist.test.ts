@@ -130,11 +130,17 @@ describe('install', () => {
     expect(JSON.parse(fs.readFileSync(codex, 'utf8')).hooks.PreToolUse).toHaveLength(2);
     cli(repo.root, ['init'], { env });
     expect(fs.readFileSync(settings, 'utf8')).toBe(once);
+    const relay = path.join(home, 'node-relay');
+    fs.writeFileSync(relay, `#!/bin/sh\nexec "${process.execPath}" "$@"\n`, { mode: 0o755 });
+    expect(cli(repo.root, ['init', '--node', path.join(home, 'nothing')], { env })).toMatchObject({ code: 1, err: expect.stringContaining('does not run') });
+    expect(cli(repo.root, ['init', '--node', relay], { env }).code).toBe(0);
+    expect(fs.readFileSync(settings, 'utf8')).toContain(relay);
+    expect(fs.readFileSync(path.join(home, 'claude.mcp'), 'utf8')).toContain(relay);
     expect(cli(repo.root, ['doctor'], { env })).toMatchObject({ code: 0, out: expect.not.stringContaining('✗') });
 
     // The exact command that was written must work from any folder.
     fs.writeFileSync(noteFile(repo, 'n'), '---\ntype: decision\ncreated: 2026-12-01\nscope: [src/pay.ts]\n---\n# Hello from the hook\n\nx\n');
-    const command = JSON.parse(once).hooks.SessionStart[0].hooks[0].command as string;
+    const command = JSON.parse(fs.readFileSync(settings, 'utf8')).hooks.SessionStart[0].hooks[0].command as string;
     const input = JSON.stringify({ hook_event_name: 'SessionStart', session_id: 'i', cwd: repo.root, source: 'startup' });
     const ran = spawnSync('sh', ['-c', command], { input, encoding: 'utf8', cwd: '/', env: { ...process.env, ...env } });
     expect(ran.stdout).toContain('Hello from the hook');

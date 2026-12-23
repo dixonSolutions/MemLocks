@@ -6,9 +6,10 @@ export const clip = (value: string, max: number): string => (value.length <= max
 
 /** "DEAD END: title (2026-12-20, 4 days ago)" */
 export function headline(note: Note, now = new Date()): string {
+  // A finished lock is not a retired note: it is simply done.
+  if (note.id.startsWith('lock:')) return `PAST WORK: ${note.title} (${localDay(note.updated)}, ${age(note.updated, now)})`;
   const state = note.status !== 'active' ? ` [${note.status}${note.superseded_by ? ` by ${note.superseded_by}` : ''}]` : isExpired(note, now) ? ' [expired]' : '';
-  const label = note.id.startsWith('lock:') ? 'PAST WORK' : LABEL[note.type];
-  return `${label}: ${note.title} (${localDay(note.updated)}, ${age(note.updated, now)})${state}`;
+  return `${LABEL[note.type]}: ${note.title} (${localDay(note.updated)}, ${age(note.updated, now)})${state}`;
 }
 
 export function staleText(commits: number | null | undefined): string {

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { commitFile, daysAgo, git, makeRepo, tempDir } from './helpers.ts';
 import { find } from '../src/find.ts';
 import { activeLocks, finishedLocks } from '../src/locks.ts';
-import { age, findSecret, localDay, parseNote, serializeNote } from '../src/note.ts';
+import { age, findSecret, localDay, parseNote, serializeNote, slugify } from '../src/note.ts';
 import { enabledRepos, enableRepo, findRepo, relativeTo } from '../src/repo.ts';
 import { scopeScore } from '../src/scope.ts';
 import { search, tokenize } from '../src/search.ts';
@@ -112,6 +112,13 @@ describe('notes', () => {
     const note = await updateNote(repo, id, { status: 'retired', reason: 'index added' });
     expect(note.body).toMatch(/^Third text\n\nTail\n\n## History\n(- .+\n){3}- .*retired: index added$/);
     expect(parseNote(id, fs.readFileSync(noteFile(repo, id), 'utf8'))).toEqual(note);
+  });
+
+  it('get readable ids', () => {
+    expect(slugify("Yesterday's build: déjà vu!")).toBe('yesterdays-build-deja-vu');
+    expect(slugify('A second Playwright run in the same checkout breaks the first one')).toBe('a-second-playwright-run-in-the-same-checkout-breaks-the');
+    expect(slugify('x'.repeat(90))).toHaveLength(60);
+    expect(slugify('東京')).toBe('note');
   });
 
   it('cannot be reached through a path', () => {

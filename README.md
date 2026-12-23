@@ -35,6 +35,8 @@ That creates the store, registers the MCP server and adds the hooks for the agen
 
 `init` changes your user settings (`~/.claude/settings.json`, `~/.codex/hooks.json`), keeps a copy beside each as `*.before-memlocks`, and does nothing in repos where you have not run it. If your agents run in a container where `node` has another path, add `--node /path/there`. `memlocks doctor` checks the setup. `memlocks uninstall` removes everything except your notes.
 
+To update, run both commands again.
+
 To look around first, without changing anything:
 
 ```bash

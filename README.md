@@ -123,6 +123,6 @@ npm test
 node test/studio.browser.mjs   # Studio in a real browser; needs: npx playwright install chromium
 ```
 
-Tested on Linux and macOS. Windows is untested.
+Tested on Linux. macOS and Windows have not been tried yet.
 
 MIT
